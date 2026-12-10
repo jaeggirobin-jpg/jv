@@ -16,6 +16,13 @@
 //    ausblenden» wieder an ihrem Platz, Wochenkopf nur «KW nn» (mittig), Text eines Balkens mit
 //    Wochenende (oder der im Balken keinen Platz hat) steht nach dem letzten Balken, Spalten der
 //    Tabelle: Breite am Rand im Kopf ziehen, Rechtsklick auf den Kopf = Spalten ein- und ausblenden.
+// 6. Feedback 10.12.2026: Reihenfolge der Arbeiten per Ziehen am Griff ⠿ (Linie zeigt, wo die Arbeit
+//    landet; Pfeiltasten auf dem Griff gehen auch), der Terminplan hat keinen eigenen senkrechten
+//    Scrollbalken mehr (der Kopf mit den Daten bleibt beim Blättern der Seite oben stehen), in den
+//    Kontaktlisten steht bei Jäggi Vollmer der gewählte Projektleiter als Kontaktperson. Im Skript des
+//    Tools (werkzeuge/tools_einbinden.py, feedback_20261210): Dialog schliesst nicht beim Klick daneben,
+//    Wochenende im PDF deutlicher, PDF-Namen «JJJJMMTT Art Adresse.pdf», Duplizieren neben Löschen,
+//    Firmen in der Kontaktansicht bearbeiten.
 (function () {
   'use strict';
   if (typeof S === 'undefined' || typeof cur !== 'function' || !window.JVGeo) return;
@@ -687,8 +694,8 @@
       9: { lay: 'w', keys: ['ord', 'name', 'firm', 'start', 'dur', 'end', 'prog', 'edit', 'del'] }
     };
     var NAMEN = {
-      ord: 'Reihenfolge (▲▼)', name: 'Gewerk / Arbeit', firm: 'Ausführende Firma', start: 'Start',
-      dur: 'AT (Arbeitstage)', end: 'Ende', prog: '% (Fortschritt)', edit: 'Bearbeiten', del: 'Löschen'
+      ord: 'Reihenfolge (ziehen)', name: 'Gewerk / Arbeit', firm: 'Ausführende Firma', start: 'Start',
+      dur: 'AT (Arbeitstage)', end: 'Ende', prog: '% (Fortschritt)', edit: 'Bearbeiten', del: 'Duplizieren / Löschen'
     };
     var MIN = { name: 90, firm: 70, start: 70 };
     var GRIFF = { name: 1, firm: 1, start: 1, dur: 1, end: 1, prog: 1 };
@@ -917,4 +924,219 @@
       try { nachRender(); } catch (e) { /* noch nichts gezeichnet */ }
     }
   })();
+})();
+
+// ── 6. Feedback 10.12.2026 ──
+(function () {
+  if (typeof S === 'undefined' || typeof cur !== 'function') return;
+
+  var stil6 = document.createElement('style');
+  stil6.textContent =
+    '#gscroll .ord .griff{display:flex;align-items:center;justify-content:center;width:18px;height:26px;border-radius:4px;' +
+      'cursor:grab;color:var(--muted,#888);font-size:14px;line-height:1;user-select:none;touch-action:none}' +
+    '#gscroll .ord .griff:hover,#gscroll .ord .griff:focus-visible{color:var(--fg,#222);background:var(--surface-2,#f1f1f1);outline:none}' +
+    '#gscroll .takt{display:flex;align-items:center;justify-content:flex-end;gap:0}' +
+    '#gscroll .tdup{opacity:.35;color:var(--muted)}#gscroll .g-row.task:hover .tdup{opacity:.8}#gscroll .tdup:hover{opacity:1;color:var(--fg)}' +
+    'body.jv-dnd,body.jv-dnd *{cursor:grabbing!important;user-select:none!important}' +
+    '#gscroll .g-row.task.jv-dnd-quelle{opacity:.4}' +
+    '#gscroll .g-row.task.jv-dnd-quelle .g-l{box-shadow:inset 3px 0 0 var(--accent,#BD843A)}' +
+    '.jv-dnd-linie{position:absolute;height:4px;margin-top:-2px;background:var(--accent,#BD843A);border-radius:2px;z-index:30;pointer-events:none;' +
+      'box-shadow:0 0 0 2px rgba(255,255,255,.85),0 2px 8px rgba(189,132,58,.5)}' +
+    '.jv-dnd-linie::before{content:"";position:absolute;left:-2px;top:-5px;width:14px;height:14px;border-radius:50%;background:var(--accent,#BD843A);box-shadow:0 0 0 2px #fff}' +
+    '.jv-dnd-linie span{position:absolute;left:18px;top:-11px;padding:2px 8px;border-radius:999px;background:var(--accent,#BD843A);color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap}' +
+    '.jv-dnd-schild{position:fixed;z-index:2147480000;pointer-events:none;padding:6px 10px;border-radius:8px;background:var(--surface,#fff);' +
+      'border:1px solid var(--accent,#BD843A);box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:13px;font-weight:600;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+  document.head.appendChild(stil6);
+
+  // ── Projektleiter als Kontaktperson bei Jäggi Vollmer (Ansicht Kontakte, PDF, Excel) ──
+  if (typeof projectFirms === 'function' && typeof leaderOf === 'function') {
+    var altFirmen = projectFirms;
+    projectFirms = function (p) {
+      var liste = altFirmen.apply(this, arguments);
+      var L = leaderOf(p) || {};
+      if (!L.name) return liste;
+      return liste.map(function (e) {
+        if (!e || !e.f || !e.f.own) return e;
+        var f = Object.assign({}, e.f, { contact: L.name });
+        if (L.mobile) f.mobile = L.mobile;
+        if (L.email) f.email = L.email;
+        return Object.assign({}, e, { f: f });
+      });
+    };
+  }
+
+  var tabelle = function () { return document.getElementById('gscroll'); };
+
+  // ── Kopf des Terminplans bleibt beim Blättern der Seite oben (kein eigener senkrechter Scrollbalken) ──
+  var kopfFolgen = function () {
+    var sc = tabelle();
+    if (!sc) return;
+    var kopf = sc.querySelector('.g-head');
+    if (!kopf) return;
+    var leiste = document.querySelector('header.top') || document.querySelector('.top');
+    var oben = 0;
+    if (leiste) { var lr = leiste.getBoundingClientRect(); if (lr.bottom > 0 && getComputedStyle(leiste).position !== 'static') oben = lr.bottom; }
+    var r = sc.getBoundingClientRect();
+    var off = Math.max(0, Math.min(oben - r.top, r.height - kopf.offsetHeight - 40));
+    kopf.style.transform = off > 0 ? 'translateY(' + Math.round(off) + 'px)' : '';
+  };
+  window.addEventListener('scroll', kopfFolgen, { passive: true, capture: true });
+  window.addEventListener('resize', kopfFolgen);
+
+  // ── Reihenfolge: Ziehen am Griff, Linie zeigt die Zielstelle ──
+  var Z = null;
+
+  // Mögliche Zielstellen aus der Tabelle: nach dem Kopf jeder Phase und nach jeder Arbeit
+  var stellen = function (sc) {
+    var p = cur(), out = [], ph = null, idx = 0;
+    if (!p) return out;
+    sc.querySelectorAll('.g-rows > .g-row').forEach(function (row) {
+      var r = row.getBoundingClientRect();
+      if (row.classList.contains('phase')) {
+        var c = row.querySelector('[data-act="collapse"][data-ph]');
+        ph = c ? (p.phases || []).find(function (x) { return x.id === c.dataset.ph; }) : null;
+        idx = 0;
+        if (!ph) return;
+        var zu = c.classList.contains('closed');
+        out.push({ ph: ph, i: zu ? ph.tasks.length : 0, y: r.bottom, name: ph.name, zu: zu });
+      } else if (row.classList.contains('task') && ph) {
+        idx++;
+        out.push({ ph: ph, i: idx, y: r.bottom, name: ph.name });
+      }
+    });
+    return out;
+  };
+
+  var naechste = function (liste, y) {
+    var best = null;
+    liste.forEach(function (s) { if (!best || Math.abs(s.y - y) < Math.abs(best.y - y)) best = s; });
+    return best;
+  };
+
+  var linieZeigen = function (sc, s) {
+    var inner = sc.querySelector('.g-inner');
+    if (!inner || !s) return;
+    if (!Z.linie) {
+      Z.linie = document.createElement('div');
+      Z.linie.className = 'jv-dnd-linie';
+      Z.linie.innerHTML = '<span></span>';
+    }
+    if (Z.linie.parentNode !== inner) inner.appendChild(Z.linie);
+    var ir = inner.getBoundingClientRect();
+    Z.linie.style.top = (s.y - ir.top) + 'px';
+    Z.linie.style.left = (sc.scrollLeft + 4) + 'px';
+    Z.linie.style.width = Math.max(40, sc.clientWidth - 12) + 'px';
+    Z.linie.firstChild.textContent = s.zu ? 'ans Ende von «' + s.name + '»' : (s.i === 0 ? 'an den Anfang von «' + s.name + '»' : 'hier einfügen');
+  };
+
+  var aufraeumen = function () {
+    if (!Z) return;
+    clearInterval(Z.uhr);
+    if (Z.linie) Z.linie.remove();
+    if (Z.schild) Z.schild.remove();
+    document.body.classList.remove('jv-dnd');
+    var q = document.querySelector('#gscroll .jv-dnd-quelle');
+    if (q) q.classList.remove('jv-dnd-quelle');
+    window.removeEventListener('pointermove', bewegen, true);
+    window.removeEventListener('pointerup', loslassen, true);
+    window.removeEventListener('pointercancel', abbrechen, true);
+    window.removeEventListener('keydown', escTaste, true);
+    Z = null;
+  };
+
+  var verschieben = function (tid, ziel) {
+    var p = cur();
+    if (!p || !ziel || typeof findTask !== 'function') return false;
+    var q = findTask(p, tid);
+    if (!q) return false;
+    var i = ziel.i;
+    if (q.ph === ziel.ph && i > q.i) i--;
+    if (q.ph === ziel.ph && i === q.i) return false;
+    var t = q.ph.tasks.splice(q.i, 1)[0];
+    ziel.ph.tasks.splice(Math.max(0, Math.min(i, ziel.ph.tasks.length)), 0, t);
+    touch(p);
+    render();
+    return true;
+  };
+
+  var bewegen = function (e) {
+    if (!Z) return;
+    Z.y = e.clientY;
+    if (!Z.aktiv) {
+      if (Math.abs(e.clientY - Z.y0) + Math.abs(e.clientX - Z.x0) < 4) return;
+      Z.aktiv = true;
+      document.body.classList.add('jv-dnd');
+      var row = document.querySelector('#gscroll [data-griff="' + CSS.escape(Z.tid) + '"]');
+      row = row && row.closest('.g-row');
+      if (row) row.classList.add('jv-dnd-quelle');
+      Z.schild = document.createElement('div');
+      Z.schild.className = 'jv-dnd-schild';
+      Z.schild.textContent = '⠿ ' + Z.name;
+      document.body.appendChild(Z.schild);
+      // Seite blättert mit, wenn der Zeiger an den Rand kommt
+      Z.uhr = setInterval(function () {
+        if (!Z) return;
+        var d = Z.y < 70 ? -14 : Z.y > innerHeight - 50 ? 14 : 0;
+        if (d) { window.scrollBy(0, d); ziel(); }
+      }, 30);
+    }
+    e.preventDefault();
+    Z.schild.style.left = (e.clientX + 14) + 'px';
+    Z.schild.style.top = (e.clientY + 12) + 'px';
+    ziel();
+  };
+
+  var ziel = function () {
+    var sc = tabelle();
+    if (!Z || !sc) return;
+    Z.ziel = naechste(stellen(sc), Z.y);
+    linieZeigen(sc, Z.ziel);
+  };
+
+  var loslassen = function () {
+    if (!Z) return;
+    var tid = Z.tid, z = Z.aktiv ? Z.ziel : null;
+    aufraeumen();
+    if (z) verschieben(tid, z);
+  };
+  var abbrechen = function () { aufraeumen(); };
+  var escTaste = function (e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); aufraeumen(); } };
+
+  document.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest && e.target.closest('#gscroll [data-griff]');
+    if (!g || e.button !== 0 || g.closest('.simmode')) return;
+    e.preventDefault();
+    aufraeumen();
+    var p = cur(), r = p && typeof findTask === 'function' ? findTask(p, g.dataset.griff) : null;
+    if (!r) return;
+    Z = { tid: g.dataset.griff, name: r.t.name || 'Arbeit', x0: e.clientX, y0: e.clientY, y: e.clientY, aktiv: false };
+    window.addEventListener('pointermove', bewegen, true);
+    window.addEventListener('pointerup', loslassen, true);
+    window.addEventListener('pointercancel', abbrechen, true);
+    window.addEventListener('keydown', escTaste, true);
+  });
+
+  // Tastatur: Pfeil hoch/runter auf dem Griff
+  document.addEventListener('keydown', function (e) {
+    var g = e.target.closest && e.target.closest('#gscroll [data-griff]');
+    if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || typeof moveTask !== 'function') return;
+    e.preventDefault();
+    var p = cur(), tid = g.dataset.griff;
+    if (!p) return;
+    moveTask(p, tid, e.key === 'ArrowUp' ? -1 : 1);
+    touch(p);
+    render();
+    var neu = document.querySelector('#gscroll [data-griff="' + CSS.escape(tid) + '"]');
+    if (neu) try { neu.focus({ preventScroll: false }); } catch (er) { /* Fokus egal */ }
+  });
+
+  if (typeof render === 'function') {
+    var altRender6 = render;
+    render = function () {
+      var r = altRender6.apply(this, arguments);
+      try { kopfFolgen(); } catch (e) { /* Tabelle nicht sichtbar */ }
+      return r;
+    };
+    try { kopfFolgen(); } catch (e) { /* noch nichts gezeichnet */ }
+  }
 })();

@@ -136,6 +136,45 @@ def kontaktliste_hintergrund(t):
     return t
 
 
+def feedback_20261210(t):
+    n = 'Terminplaner'
+    # Feedback Robin 10.12.2026 (Rest in plattform.js, Abschnitt 6)
+    # Dialog schliesst nicht mehr beim Klick daneben (Escape und Knöpfe bleiben)
+    t = ersetzen(t, "closeModal,modalBg:(el,e)=>{if(e.target===el)closeModal();},", "closeModal,modalBg:()=>{},", n)
+    # PDF Terminplan: Wochenende deutlicher (dunkleres Grau, deckender, etwas breiter)
+    t = ersetzen(t, "phase:[248,244,238],we:[242,243,245],", "phase:[248,244,238],we:[206,211,218],", n)
+    t = ersetzen(t, "const wts=cols.map(d=>isWE(d)?.35:1);", "const wts=cols.map(d=>isWE(d)?.5:1);", n)
+    t = ersetzen(t, "if(isWE(d)){doc.setFillColor(...C.we);doc.rect(CX[k],y0,CW[k],h,'F');}",
+                 "if(isWE(d)){doc.setGState(new doc.GState({opacity:.9}));doc.setFillColor(...C.we);doc.rect(CX[k],y0,CW[k],h,'F');doc.setGState(new doc.GState({opacity:.55}));}", n)
+    # PDF-Dateinamen «JJJJMMTT Art Adresse.pdf» (ohne Adresse der Projektname)
+    t = ersetzen(t, "const fileSafe=s=>",
+                 "const pdfName=(p,art)=>{const a=String((p&&(p.address||p.name))||'').replace(/[\\\\/:*?\"<>|\\u0000-\\u001f]+/g,' ').replace(/\\s+/g,' ').trim().slice(0,80);"
+                 "return [todayIso().replace(/-/g,''),art,a].filter(Boolean).join(' ')+'.pdf';};\nconst fileSafe=s=>", n)
+    t = ersetzen(t, "`Terminplan_${fileSafe(p.name)}.pdf`", "pdfName(p,'Terminplan')", n, 4)
+    t = ersetzen(t, "`Kontaktliste_${fileSafe(p.name)}.pdf`", "pdfName(p,'Kontaktliste')", n)
+    t = ersetzen(t, "`Auswertung_${fileSafe(p.name)}.pdf`", "pdfName(p,'Auswertung')", n)
+    t = ersetzen(t, "`${l==='kunde'?'Checkliste_Bauherrschaft':'ToDos_intern'}_${fileSafe(p.name)}.pdf`",
+                 "pdfName(p,l==='kunde'?'Checkliste Bauherrschaft':'ToDos intern')", n)
+    # Kontakte: Firmen der Unternehmerliste direkt bearbeiten
+    t = ersetzen(t, "<th>Telefon</th><th>E-Mail</th></tr></thead><tbody>${fs.map(",
+                 "<th>Telefon</th><th>E-Mail</th><th></th></tr></thead><tbody>${fs.map(", n)
+    t = ersetzen(t, "`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class=\"card-b muted\">Sobald",
+                 "`:''}</td><td class=\"act\"><button class=\"iconbtn\" data-act=\"firmEdit\" data-id=\"${e.f.id}\" title=\"Firma bearbeiten\">${IC.edit}</button></td></tr>`).join('')}</tbody></table></div>`:`<div class=\"card-b muted\">Sobald", n)
+    # Terminplan: Griff zum Ziehen statt ▲▼, Duplizieren neben Löschen
+    t = ersetzen(t, "const lw={n:358,m:548,w:788}[lay];", "const lw={n:384,m:574,w:814}[lay];", n)
+    t = ersetzen(t, "const colsT={n:'22px minmax(0,1fr) 104px 40px 26px',m:'22px minmax(0,1fr) 150px 42px 64px 28px 26px',w:'22px minmax(0,1fr) 160px 116px 42px 64px 44px 28px 26px'}[lay];",
+                 "const colsT={n:'22px minmax(0,1fr) 104px 40px 52px',m:'22px minmax(0,1fr) 150px 42px 64px 28px 52px',w:'22px minmax(0,1fr) 160px 116px 42px 64px 44px 28px 52px'}[lay];", n)
+    t = ersetzen(t, "const cOrd=`<div class=\"ord\"><button data-act=\"tUp\" data-t=\"${t.id}\" aria-label=\"nach oben\" title=\"nach oben\">▲</button><button data-act=\"tDown\" data-t=\"${t.id}\" aria-label=\"nach unten\" title=\"nach unten\">▼</button></div>`;",
+                 "const cOrd=`<div class=\"ord\"><span class=\"griff\" data-griff=\"${t.id}\" role=\"button\" tabindex=\"0\" title=\"Ziehen, um die Reihenfolge zu ändern (oder Pfeiltasten)\" aria-label=\"Reihenfolge ändern: ziehen oder Pfeiltasten\">⠿</span></div>`;", n)
+    t = ersetzen(t, "const cDel=`<button class=\"iconbtn tdel\" data-act=\"taskDelNow\" data-t=\"${t.id}\" title=\"Arbeit löschen\" aria-label=\"Arbeit löschen\">${IC.trash}</button>`;",
+                 "const cDel=`<div class=\"takt\"><button class=\"iconbtn tdup\" data-act=\"taskDupNow\" data-t=\"${t.id}\" title=\"Arbeit duplizieren\" aria-label=\"Arbeit duplizieren\">${IC.dup}</button><button class=\"iconbtn tdel\" data-act=\"taskDelNow\" data-t=\"${t.id}\" title=\"Arbeit löschen\" aria-label=\"Arbeit löschen\">${IC.trash}</button></div>`;", n)
+    t = ersetzen(t, "r.ph.tasks.splice(r.i+1,0,c);touch(p);closeModal();},",
+                 "r.ph.tasks.splice(r.i+1,0,c);touch(p);closeModal();},\n taskDupNow:el=>{const p=cur();const r=findTask(p,el.dataset.t);if(!r)return;const c=clone(r.t);c.id=uid();c.name+=' (Kopie)';c.bids=[];c.prog=0;delete c.progSet;r.ph.tasks.splice(r.i+1,0,c);touch(p);render();toast('Dupliziert: '+c.name);},", n)
+    t = ersetzen(t, ".g-scroll{overflow:auto;max-height:calc(100vh - 210px);min-height:260px;",
+                 ".g-scroll{overflow-x:auto;overflow-y:hidden;min-height:260px;", n)
+    return t
+
+
 def terminplaner(t):
     n = 'Terminplaner'
     t = kopf(t, ROBOTS + bridge('terminplaner') + '<script src="/tools/assets/geo-admin.js"></script>', n)
@@ -167,6 +206,7 @@ def terminplaner(t):
                  'const fy=PH-M-6;doc.jvLegende={x:M,y:fy-1.5,w:W};doc.setFillColor(...C.soft);', n)
 
     t = kontaktliste_hintergrund(t)
+    t = feedback_20261210(t)
 
     # Keine Personendaten im öffentlichen Repo: kommen aus der Datenbank
     t = regex_ersetzen(t, r'const BASE_FIRMS=\[.*?\];\n', 'const BASE_FIRMS=[];\n', n)
