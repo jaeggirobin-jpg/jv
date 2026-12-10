@@ -109,7 +109,7 @@ label.f>span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spac
 .legend i{display:inline-block;width:18px;height:9px;border-radius:2px;vertical-align:middle;margin-right:5px}
 
 /* Gantt */
-.g-scroll{overflow:auto;max-height:calc(100vh - 210px);min-height:260px;border:1px solid var(--line);border-radius:10px;background:var(--surface);position:relative}
+.g-scroll{overflow-x:auto;overflow-y:hidden;min-height:260px;border:1px solid var(--line);border-radius:10px;background:var(--surface);position:relative}
 .g-inner{position:relative;min-width:100%}
 .g-row{display:flex;height:34px;position:relative}
 .g-l{position:sticky;left:0;z-index:3;flex:none;width:var(--lw);display:grid;grid-template-columns:var(--cols);align-items:center;gap:0 4px;background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line-2);padding:0 6px 0 4px}
@@ -955,8 +955,8 @@ function renderGantt(p,opt={}){
  const cols=buildCols(p);const dw=S.zoom;const G=geom(cols,dw);const W=G.W;const map=new Map(cols.map((d,i)=>[d,i]));S.cols=cols;S.colMap=map;S.G=G;
  const X=d=>G.X[colIdx(map,d)];const XE=d=>{const i=colIdx(map,d);return G.X[i]+G.Wd[i];};
  const vw=window.innerWidth;const lay=vw<640?'n':vw<1100?'m':'w';
- const lw={n:358,m:548,w:788}[lay];
- const colsT={n:'22px minmax(0,1fr) 104px 40px 26px',m:'22px minmax(0,1fr) 150px 42px 64px 28px 26px',w:'22px minmax(0,1fr) 160px 116px 42px 64px 44px 28px 26px'}[lay];
+ const lw={n:384,m:574,w:814}[lay];
+ const colsT={n:'22px minmax(0,1fr) 104px 40px 52px',m:'22px minmax(0,1fr) 150px 42px 64px 28px 52px',w:'22px minmax(0,1fr) 160px 116px 42px 64px 44px 28px 52px'}[lay];
  const td=todayIso();
  let kw='',days='';let i=0;
  while(i<cols.length){const w=isoWeek(cols[i]);let j=i;while(j<cols.length&&isoWeek(cols[j])===w)j++;
@@ -998,7 +998,7 @@ function renderGantt(p,opt={}){
    }
    const typChip=`<span class="typ ${ty}" title="${ty==='jv'?'Eigenleistung JV':ty==='u'?'Unternehmer':'Noch nicht vergeben'}">${ty==='jv'?'JV':ty==='u'?'U':'–'}</span>`;
    const chain=L==='end'?`<span class="chain" title="Startet nach Ende des Vorgängers${+t.lag?` (Versatz ${t.lag} AT)`:''}">↳</span>`:L==='start'?`<span class="chain" title="Startet gleichzeitig mit Vorgänger${+t.lag?` (+${t.lag} AT)`:''}">⇉</span>`:`<span class="chain" title="Fixes Datum">•</span>`;
-   const cOrd=`<div class="ord"><button data-act="tUp" data-t="${t.id}" aria-label="nach oben" title="nach oben">▲</button><button data-act="tDown" data-t="${t.id}" aria-label="nach unten" title="nach unten">▼</button></div>`;
+   const cOrd=`<div class="ord"><span class="griff" data-griff="${t.id}" role="button" tabindex="0" title="Ziehen, um die Reihenfolge zu ändern (oder Pfeiltasten)" aria-label="Reihenfolge ändern: ziehen oder Pfeiltasten">⠿</span></div>`;
    const cName=`<div class="cell"><span class="dot ${s}" title="${STATUS[s]}"></span>${firmBadge(t,f)}${twIsDefault(t)?'':`<span class="twchip" title="Zeitfenster: ${esc(twText(t))}">◷ ${esc(twShort(t))}</span>`}${FL[t.id]?`<span class="flag" title="${FL[t.id].n} Verzögerung(en) erfasst, total ${FL[t.id].d} AT">⚑${FL[t.id].d>0?'+':''}${FL[t.id].d}</span>`:''}${lay==='n'?'':chain}${opt.delta&&opt.delta[t.id]?`<span class="simd ${opt.delta[t.id]>0?'late':'early'}" title="Verschiebung in Arbeitstagen">${opt.delta[t.id]>0?'+':''}${opt.delta[t.id]}</span>`:''}<input class="ci" id="t-${t.id}-name" data-t="${t.id}" data-k="name" value="${esc(t.name)}" aria-label="Gewerk"></div>`;
    const cFirm=firmSel(t);
    const cStart=`<input class="ci" type="date" id="t-${t.id}-start" data-t="${t.id}" data-k="start" value="${t.start}" aria-label="Start" title="Ändern verschiebt auch alle folgenden Gewerke">`;
@@ -1006,7 +1006,7 @@ function renderGantt(p,opt={}){
    const cEnd=`<span class="end">${fmt(t.end)}</span>`;
    const cProg=`<input id="t-${t.id}-prog" data-t="${t.id}" data-k="prog" type="number" min="0" max="100" step="10" inputmode="numeric" value="${effProg(t)}" class="ci num ${t.progSet?'':'auto'}" title="${t.progSet?'Von Hand gesetzt – Feld leeren für automatisch':'Automatisch nach Datum – Zahl eingeben zum Überschreiben'}" aria-label="Fortschritt %">`;
    const cEdit=`<button class="iconbtn" data-act="editTask" data-t="${t.id}" title="Details bearbeiten">${IC.edit}</button>`;
-   const cDel=`<button class="iconbtn tdel" data-act="taskDelNow" data-t="${t.id}" title="Arbeit löschen" aria-label="Arbeit löschen">${IC.trash}</button>`;
+   const cDel=`<div class="takt"><button class="iconbtn tdup" data-act="taskDupNow" data-t="${t.id}" title="Arbeit duplizieren" aria-label="Arbeit duplizieren">${IC.dup}</button><button class="iconbtn tdel" data-act="taskDelNow" data-t="${t.id}" title="Arbeit löschen" aria-label="Arbeit löschen">${IC.trash}</button></div>`;
    const Lh={n:cOrd+cName+cFirm+cDur+cDel,m:cOrd+cName+cFirm+cDur+cEnd+cEdit+cDel,w:cOrd+cName+cFirm+cStart+cDur+cEnd+cProg+cEdit+cDel}[lay];
    rows+=`<div class="g-row task"><div class="g-l">${Lh}</div><div class="g-tl" style="width:${W}px">${bar}</div></div>`;
   });
@@ -1257,7 +1257,7 @@ function renderContacts(){
   <label class="chk small"><input type="checkbox" id="withBidders" data-chg="withBidders" ${S.withBidders?'checked':''}> auch angefragte Firmen</label>
   <button class="btn sm" data-act="copyMails" data-mails="${esc(mails.join('; '))}" ${mails.length?'':'disabled'}>${IC.copy}E-Mails kopieren</button>
   <button class="btn sm" data-act="pdfContacts">${IC.dl}PDF</button><button class="btn sm" data-act="xlsx">${IC.dl}Excel</button></div>
-  ${fs.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Firma</th><th>Kontaktperson</th><th>Tätigkeit</th><th>Adresse</th><th>Telefon</th><th>E-Mail</th></tr></thead><tbody>${fs.map(e=>`<tr><td class="strong">${e.f.logo?`<img class="flogo" src="${e.f.logo}" alt="">`:''}${esc(e.f.name)}${e.f.own?'<span class="own">JV</span>':''}${e.role.has('vergeben')?'':' <span class="chip">angefragt</span>'}</td><td>${esc(e.f.contact)}</td><td>${esc([...new Set(e.tasks)].join(', '))}</td><td>${esc(e.f.street)}${e.f.city?`<div>${esc(e.f.city)}</div>`:''}</td><td class="mono" style="white-space:nowrap">${esc(e.f.phone)}${e.f.mobile?`<div>${esc(e.f.mobile)}</div>`:''}</td><td class="copyable">${esc(e.f.email)}${e.f.web?`<div><a href="${esc(webUrl(e.f.web))}" target="_blank" rel="noopener">${esc(e.f.web.replace(/^https?:\/\//,'').replace(/\/$/,''))}</a></div>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card-b muted">Sobald du im Terminplan Gewerke an Firmen vergibst, erscheinen sie hier automatisch.</div>`}
+  ${fs.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Firma</th><th>Kontaktperson</th><th>Tätigkeit</th><th>Adresse</th><th>Telefon</th><th>E-Mail</th><th></th></tr></thead><tbody>${fs.map(e=>`<tr><td class="strong">${e.f.logo?`<img class="flogo" src="${e.f.logo}" alt="">`:''}${esc(e.f.name)}${e.f.own?'<span class="own">JV</span>':''}${e.role.has('vergeben')?'':' <span class="chip">angefragt</span>'}</td><td>${esc(e.f.contact)}</td><td>${esc([...new Set(e.tasks)].join(', '))}</td><td>${esc(e.f.street)}${e.f.city?`<div>${esc(e.f.city)}</div>`:''}</td><td class="mono" style="white-space:nowrap">${esc(e.f.phone)}${e.f.mobile?`<div>${esc(e.f.mobile)}</div>`:''}</td><td class="copyable">${esc(e.f.email)}${e.f.web?`<div><a href="${esc(webUrl(e.f.web))}" target="_blank" rel="noopener">${esc(e.f.web.replace(/^https?:\/\//,'').replace(/\/$/,''))}</a></div>`:''}</td><td class="act"><button class="iconbtn" data-act="firmEdit" data-id="${e.f.id}" title="Firma bearbeiten">${IC.edit}</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="card-b muted">Sobald du im Terminplan Gewerke an Firmen vergibst, erscheinen sie hier automatisch.</div>`}
  </section>`;
 }
 function leaderRow(p){const L=leaderOf(p);const s=S.cfg.sender;if(!L.name)return '';return `<tr><td class="strong">Projektleitung</td><td>${esc(L.name)}<div class="muted small">${esc([L.title,s.company].filter(Boolean).join(', '))}</div></td><td>${esc(s.street)}${s.city?`<div>${esc(s.city)}</div>`:''}</td><td class="mono">${esc(L.phone||s.phone)}${L.mobile?`<div>${esc(L.mobile)}</div>`:''}</td><td class="copyable">${esc(L.email)}</td><td class="act"><a href="#" class="iconbtn" data-act="tab" data-tab="settings" title="In Einstellungen bearbeiten">${IC.edit}</a></td></tr>`;}
@@ -1526,7 +1526,7 @@ async function mailPlanSend(){const p=cur();if(!p)return;
  const to=[...document.querySelectorAll('#mp-rc input:checked')].map(i=>i.value).concat(($('#mp-extra').value||'').split(/[,;\s]+/).filter(x=>x.includes('@')));
  const subject=$('#mp-subj').value,text=$('#mp-text').value,bcc=$('#mp-bcc').checked;
  try{await needPdf();}catch(e){return toast(e.message);}
- await prepLogos();const name=`Terminplan_${fileSafe(p.name)}.pdf`;const blob=new Blob([planPdf(p).output('arraybuffer')],{type:'application/pdf'});
+ await prepLogos();const name=pdfName(p,'Terminplan');const blob=new Blob([planPdf(p).output('arraybuffer')],{type:'application/pdf'});
  let file=null;try{file=new File([blob],name,{type:'application/pdf'});}catch(e){}
  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
   try{await navigator.share({files:[file],title:subject,text:(to.length?'An: '+to.join(', ')+'\n\n':'')+text});closeModal();toast('Terminplan geteilt');return;}
@@ -1546,7 +1546,7 @@ function mailPreview(keys){
 }
 function drawPreview(){
  const p=cur();const {pairs,i}=S._mp;const c=pairs[i];const m=buildMail(p,c.t,c.f);S._mp.cur=m;
- const att=[...(p.images||[]).map(im=>im.name),...(p.attachPlan!==false?[`Terminplan_${fileSafe(p.name)}.pdf`]:[])];
+ const att=[...(p.images||[]).map(im=>im.name),...(p.attachPlan!==false?[pdfName(p,'Terminplan')]:[])];
  openModal(`Offertanfragen (${pairs.length})`,`<div class="mailprev"><div class="mp-list">${pairs.map((x,k)=>`<button data-act="mpGo" data-k="${k}" aria-current="${k===i}"><b>${esc(x.f.name)}</b><small>${esc(x.t.name)}</small></button>`).join('')}</div>
   <div class="mp-doc"><div class="mp-hdr"><span>An</span><b class="copyable">${esc(m.to)}</b><button class="iconbtn" data-act="copy" data-txt="${esc(m.to)}" title="Adresse kopieren">${IC.copy}</button>
    <span>Betreff</span><b class="copyable">${esc(m.subject)}</b><button class="iconbtn" data-act="copy" data-txt="${esc(m.subject)}" title="Betreff kopieren">${IC.copy}</button></div>
@@ -1561,6 +1561,7 @@ function b64bytes(bytes){let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=St
 const b64u=s=>b64bytes(new TextEncoder().encode(s));
 const wrap76=s=>s.replace(/.{1,76}/g,'$&\r\n');
 const hdr=s=>/^[\x20-\x7e]*$/.test(s)?s:`=?UTF-8?B?${b64u(s)}?=`;
+const pdfName=(p,art)=>{const a=String((p&&(p.address||p.name))||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80);return [todayIso().replace(/-/g,''),art,a].filter(Boolean).join(' ')+'.pdf';};
 const fileSafe=s=>String(s||'').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/[^\w.\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,60)||'Datei';
 async function blobToBytes(b){return new Uint8Array(await b.arrayBuffer());}
 async function imageBytes(im){
@@ -1600,7 +1601,7 @@ async function mailZip(){
   const zip=new JSZip();const planCache={};
   for(const c of pairs){
    const m=buildMail(p,c.t,c.f);const atts=[...imgs];
-   if(p.attachPlan!==false){if(!planCache[c.t.id]){const doc=planPdf(p,{highlight:c.t.id});planCache[c.t.id]=new Uint8Array(doc.output('arraybuffer'));}atts.push({name:`Terminplan_${fileSafe(p.name)}.pdf`,type:'application/pdf',bytes:planCache[c.t.id]});}
+   if(p.attachPlan!==false){if(!planCache[c.t.id]){const doc=planPdf(p,{highlight:c.t.id});planCache[c.t.id]=new Uint8Array(doc.output('arraybuffer'));}atts.push({name:pdfName(p,'Terminplan'),type:'application/pdf',bytes:planCache[c.t.id]});}
    zip.file(`Offertanfrage_${fileSafe(c.t.name)}_${fileSafe(c.f.name)}.eml`,buildEml(m,atts));
   }
   zip.file('LIESMICH.txt',`Offertanfragen ${p.name} – erstellt am ${fmt(todayIso())}\r\n\r\nJede .eml-Datei ist eine fertige E-Mail inkl. Anhängen.\r\nWindows/Outlook: Datei doppelklicken -> Outlook öffnet den Entwurf -> «Senden».\r\nMac Mail: Datei öffnen -> Nachricht > «Erneut senden».\r\n`);
@@ -1619,12 +1620,12 @@ function planPdf(p,opt={}){
  const PW=420,PH=297,M=10;const _a=addDays(p.first,-7),_e=addDays(moveInOf(p),10);const cols=buildCols(p).filter(d=>d>=_a&&d<=_e);const map=new Map(cols.map((d,i)=>[d,i]));
  const LW={name:66,firm:56,start:19,dur:9,end:19,prog:10};const LT=LW.name+LW.firm+LW.start+LW.dur+LW.end+LW.prog;
  const TX=M+LT+2,TW=PW-M-TX;const RH=6.4;const W=PW-2*M;
- const wts=cols.map(d=>isWE(d)?.35:1);const u=TW/wts.reduce((a,b)=>a+b,0);
+ const wts=cols.map(d=>isWE(d)?.5:1);const u=TW/wts.reduce((a,b)=>a+b,0);
  const CX=[],CW=[];{let acc=0;cols.forEach((d,k)=>{CX.push(TX+acc*u);CW.push(wts[k]*u);acc+=wts[k];});}
  const XL=d=>CX[colIdx(map,d)],XR=d=>{const k=colIdx(map,d);return CX[k]+CW[k];};
  const s=S.cfg.sender;const td=todayIso();const mi=moveInOf(p);const PL=leaderOf(p);
- const C={line:[226,229,233],soft:[247,248,250],zebra:[251,251,252],phase:[248,244,238],we:[242,243,245],copper:[176,122,53],green:[52,140,86]};
- const band=(y0,h)=>{doc.setGState(new doc.GState({opacity:.55}));cols.forEach((d,k)=>{if(isWE(d)){doc.setFillColor(...C.we);doc.rect(CX[k],y0,CW[k],h,'F');}else if(holName(d)){doc.setFillColor(...RGB.hol);doc.rect(CX[k],y0,CW[k],h,'F');}});doc.setGState(new doc.GState({opacity:1}));
+ const C={line:[226,229,233],soft:[247,248,250],zebra:[251,251,252],phase:[248,244,238],we:[206,211,218],copper:[176,122,53],green:[52,140,86]};
+ const band=(y0,h)=>{doc.setGState(new doc.GState({opacity:.55}));cols.forEach((d,k)=>{if(isWE(d)){doc.setGState(new doc.GState({opacity:.9}));doc.setFillColor(...C.we);doc.rect(CX[k],y0,CW[k],h,'F');doc.setGState(new doc.GState({opacity:.55}));}else if(holName(d)){doc.setFillColor(...RGB.hol);doc.rect(CX[k],y0,CW[k],h,'F');}});doc.setGState(new doc.GState({opacity:1}));
   doc.setDrawColor(...C.line);doc.setLineWidth(.12);cols.forEach((d,k)=>{if(dow(d)===1)doc.line(CX[k],y0,CX[k],y0+h);});
   if(map.has(td)){doc.setDrawColor(...RGB.late);doc.setLineWidth(.45);const x=XL(td)+CW[map.get(td)]/2;doc.line(x,y0,x,y0+h);}
   doc.setDrawColor(...C.green);doc.setLineWidth(.45);doc.setLineDashPattern([1,1],0);doc.line(XL(mi),y0,XL(mi),y0+h);doc.setLineDashPattern([],0);doc.setLineWidth(.2);};
@@ -1809,7 +1810,7 @@ const ACT={
  baseSet:()=>{const p=cur();setBaseline(p);touch(p);render();toast('Basisplan festgelegt');},
  baseSetAsk:()=>{const p=cur();openModal('Basisplan festlegen',`<p style="margin:0">Der aktuelle Plan wird als neuer Soll-Termin gespeichert${p.baseline?` und ersetzt den Basisplan vom ${fmt(p.baseline.date)}`:''}. Das Verzögerungsprotokoll bleibt erhalten.</p>`,`<span class="sp"></span><button class="btn" data-act="closeModal">Abbrechen</button><button class="btn pri" data-act="baseSetYes">Festlegen</button>`);},
  baseSetYes:()=>{const p=cur();setBaseline(p);touch(p);closeModal();toast('Basisplan festgelegt');},
- pdfEval:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}saveFile(`Auswertung_${fileSafe(p.name)}.pdf`,new Blob([evalPdf(p).output('arraybuffer')],{type:'application/pdf'}));},
+ pdfEval:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}saveFile(pdfName(p,'Auswertung'),new Blob([evalPdf(p).output('arraybuffer')],{type:'application/pdf'}));},
  fmColorReset:()=>{const c=$('#fm-color');c.dataset.set='';$('#fm-color-txt').textContent='automatisch';},
  fmLogoDel:()=>{S._fmLogo='';const i=$('#fm-logo-prev');i.hidden=true;i.removeAttribute('src');$('#fm-logo-del').hidden=true;},
  simOpen:()=>{S.simOpen=true;S.sim=S.sim||{task:'__all',kind:'start',delta:0};render();},
@@ -1846,7 +1847,7 @@ const ACT={
  ckDel:el=>{const p=cur();const l=el.dataset.l;p.checks[l]=p.checks[l].filter(x=>x.id!==el.dataset.id);touch(p);render();},
  ckMove:el=>{const p=cur();const a=p.checks[el.dataset.l];const i=a.findIndex(x=>x.id===el.dataset.id);const j=i+(+el.dataset.d);if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];touch(p);render();},
  ckStd:el=>{const p=cur();const l=el.dataset.l;const src=l==='kunde'?S.cfg.checkKunde:S.cfg.checkIntern;const have=new Set(p.checks[l].map(x=>x.text.trim().toLowerCase()));let n=0;for(const t of src||[])if(!have.has(t.trim().toLowerCase())){p.checks[l].push({id:uid(),text:t,done:false,note:'',due:''});n++;}touch(p);render();toast(n?`${n} Punkt${n===1?'':'e'} ergänzt`:'Alle Standardpunkte sind schon vorhanden');},
- ckPdf:async el=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}const l=el.dataset.l;saveFile(`${l==='kunde'?'Checkliste_Bauherrschaft':'ToDos_intern'}_${fileSafe(p.name)}.pdf`,new Blob([checksPdf(p,l).output('arraybuffer')],{type:'application/pdf'}));},
+ ckPdf:async el=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}const l=el.dataset.l;saveFile(pdfName(p,l==='kunde'?'Checkliste Bauherrschaft':'ToDos intern'),new Blob([checksPdf(p,l).output('arraybuffer')],{type:'application/pdf'}));},
  tplNew:()=>{const L=ensureTpls();const t={id:uid(),label:'Neue Vorlage',phases:[{name:'Vorarbeiten',tasks:[]},{name:'Hauptarbeiten',tasks:[]},{name:'Schlussarbeiten',tasks:[]}]};L.push(t);S.tplSel=t.id;Store.saveCfg();render();},
  tplFromProj:()=>{const p=cur();if(!p)return;recalc(p);const L=ensureTpls();let prevEnd=null;
   const t={id:uid(),label:'Vorlage '+(p.name||''),phases:p.phases.map(ph=>({name:ph.name,tasks:ph.tasks.map(x=>{const isS=prevEnd&&x.link==='start'&&x.afterPrev;const lag=prevEnd?(isS||(x.afterPrev&&x.link!=='fix')?(+x.lag||0):workBetween(prevEnd,x.start)-1):0;prevEnd=x.end;const o={name:x.name,gattung:x.gattung||'',dur:x.dur,lag,note:x.note||''};if(isS)o.link='start';if(x.tw&&!twIsDefault(x))o.tw=clone(x.tw);return o;})}))};
@@ -1860,7 +1861,7 @@ const ACT={
  tpPhAdd:()=>{const T=curTpl();T.phases.push({name:'Neue Phase',tasks:[]});Store.saveCfg();render();},
  tpPhDel:el=>{const T=curTpl();T.phases.splice(+el.dataset.pi,1);Store.saveCfg();render();},
  tab:(el,e)=>{e.preventDefault();S.tab=el.dataset.tab;saveUI();closeModalIfOpen();render();window.scrollTo(0,0);if(S.tab==='plan')setTimeout(scrollToday,0);},
- closeModal,modalBg:(el,e)=>{if(e.target===el)closeModal();},
+ closeModal,modalBg:()=>{},
  confirmNo:()=>{$('#m-confirm').innerHTML='';},
  toggleHead:()=>{S.headOpen=!S.headOpen;saveUI();render();},
  zoom:el=>{S.zoom=+el.dataset.z;saveUI();const sc=$('#gscroll');render();scrollToday();},
@@ -1896,6 +1897,7 @@ const ACT={
   r.ph.tasks.splice(r.i,1);touch(p);render();toastUndo(`«${r.t.name}» gelöscht`);},
  taskUndo:()=>{const u=S.undoDel;if(!u)return;const p=S.projects[u.pid];const ph=p&&p.phases.find(x=>x.id===u.ph);if(!ph)return;ph.tasks.splice(Math.min(u.i,ph.tasks.length),0,u.t);if(u.nx){const n=allTasks(p).find(x=>x.id===u.nx.id);if(n)Object.assign(n,u.nx);}S.undoDel=null;$('#toast').hidden=true;touch(p);render();toast('Wiederhergestellt');},
  taskDup:el=>{const p=cur();const r=findTask(p,el.dataset.t);const c=clone(r.t);c.id=uid();c.name+=' (Kopie)';c.bids=[];c.prog=0;r.ph.tasks.splice(r.i+1,0,c);touch(p);closeModal();},
+ taskDupNow:el=>{const p=cur();const r=findTask(p,el.dataset.t);if(!r)return;const c=clone(r.t);c.id=uid();c.name+=' (Kopie)';c.bids=[];c.prog=0;delete c.progSet;r.ph.tasks.splice(r.i+1,0,c);touch(p);render();toast('Dupliziert: '+c.name);},
  newProject:()=>newProjectModal(),
  npCreate:()=>{try{const v=($('#np-leader')||{}).value;if(v)localStorage.setItem('tp_me',v);}catch(e){}const name=$('#np-name').value.trim()||'Neues Projekt';const tpl=$('#np-tpl').value;const mode=$('#np-mode').value;const dt=$('#np-date').value||nextMonday();const start=mode==='start'?dt:nextMonday();
   let p;
@@ -1935,8 +1937,8 @@ const ACT={
  mailZip:()=>mailZip(),mailZipFromPreview:()=>mailZip(),
  mailPlan:()=>mailPlanModal(),
  mailPlanSend:()=>mailPlanSend(),
- pdfPlan:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();const doc=planPdf(p);saveFile(`Terminplan_${fileSafe(p.name)}.pdf`,new Blob([doc.output('arraybuffer')],{type:'application/pdf'}));},
- pdfContacts:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();saveFile(`Kontaktliste_${fileSafe(p.name)}.pdf`,new Blob([contactsPdf(p).output('arraybuffer')],{type:'application/pdf'}));},
+ pdfPlan:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();const doc=planPdf(p);saveFile(pdfName(p,'Terminplan'),new Blob([doc.output('arraybuffer')],{type:'application/pdf'}));},
+ pdfContacts:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();saveFile(pdfName(p,'Kontaktliste'),new Blob([contactsPdf(p).output('arraybuffer')],{type:'application/pdf'}));},
  xlsx:()=>exportXlsx(),
  gatAdd:()=>{const v=$('#gatNew').value.trim();if(!v)return;if(!S.cfg.gattungen.includes(v)){S.cfg.gattungen=[...S.cfg.gattungen,v];Store.saveCfg();}render();},
  gatDel:el=>{const g=S.cfg.gattungen[+el.dataset.k];S.cfg.gattungen=S.cfg.gattungen.filter((_,i)=>i!==+el.dataset.k);Store.saveCfg();render();toast(`«${g}» entfernt (bestehende Zuordnungen bleiben)`);},
