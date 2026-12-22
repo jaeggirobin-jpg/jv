@@ -175,6 +175,31 @@ def feedback_20261210(t):
     return t
 
 
+def feedback_20261222(t):
+    n = 'Terminplaner'
+    # Feedback Robin 22.12.2026: «Per Mail» in einem Schritt. Kein Teilen-Fenster mehr (unter
+    # Windows unzuverlässig), sondern das PDF normal herunterladen und gleich danach das
+    # Mailprogramm mit Empfängern, Betreff und Text öffnen. PDF-Bibliothek und Logos werden
+    # schon beim Öffnen des Dialogs geladen, damit der Klick auf «Senden» ohne Wartezeit
+    # (und damit noch als Benutzeraktion) Download und Mail auslöst.
+    t = ersetzen(t, " mailPlan:()=>mailPlanModal(),",
+                 " mailPlan:async()=>{try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();mailPlanModal();},", n)
+    t = ersetzen(t, "<div class=\"note\">Der Terminplan wird als PDF erstellt. Wo dein Gerät es erlaubt, öffnet sich das Teilen-Fenster mit dem PDF direkt im Anhang (z.B. Outlook oder Mail). Sonst wird das PDF gespeichert und dein Mailprogramm geöffnet: dort die Datei aus dem Download-Ordner anhängen.</div>",
+                 "<div class=\"note\">Der Terminplan wird als PDF heruntergeladen und gleichzeitig öffnet sich dein Mailprogramm mit Empfängern, Betreff und Text. Dort nur noch das PDF aus dem Download-Ordner anhängen (oder ins Mail ziehen) und senden.</div>", n)
+    t = ersetzen(t, "data-act=\"mailPlanSend\">${IC.mail}PDF erstellen und senden</button>",
+                 "data-act=\"mailPlanSend\">${IC.mail}PDF herunterladen und Mail öffnen</button>", n)
+    t = regex_ersetzen(t, r"async function mailPlanSend\(\)\{.*?\n const enc_=encodeURIComponent;.*?\n const a=document\.createElement\('a'\);a\.href=url;a\.target='_blank';a\.rel='noopener';document\.body\.appendChild\(a\);a\.click\(\);setTimeout\(\(\)=>a\.remove\(\),500\);\n",
+        "function mailPlanSend(){const p=cur();if(!p)return;\n"
+        " const to=[...document.querySelectorAll('#mp-rc input:checked')].map(i=>i.value).concat(($('#mp-extra').value||'').split(/[,;\\\\s]+/).filter(x=>x.includes('@')));\n"  # \\\\ wegen Ersatztext von re.sub
+        " const subject=$('#mp-subj').value,text=$('#mp-text').value,bcc=$('#mp-bcc').checked;\n"
+        " if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Dialog schliessen und nochmals «Per Mail» wählen');return;}\n"
+        " const name=pdfName(p,'Terminplan');let blob;try{blob=new Blob([planPdf(p).output('arraybuffer')],{type:'application/pdf'});}catch(e){return toast('PDF konnte nicht erstellt werden'+(e&&e.message?': '+e.message:''));}\n"
+        " saveFile(name,blob);\n"
+        " const enc_=encodeURIComponent;const url=`mailto:${bcc?'':enc_(to.join(','))}?${bcc&&to.length?'bcc='+enc_(to.join(','))+'&':''}subject=${enc_(subject)}&body=${enc_(text)}`;\n"
+        " setTimeout(()=>{const a=document.createElement('a');a.href=url;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500);},300);\n", n, flags=re.S)
+    return t
+
+
 def terminplaner(t):
     n = 'Terminplaner'
     t = kopf(t, ROBOTS + bridge('terminplaner') + '<script src="/tools/assets/geo-admin.js"></script>', n)
@@ -207,6 +232,7 @@ def terminplaner(t):
 
     t = kontaktliste_hintergrund(t)
     t = feedback_20261210(t)
+    t = feedback_20261222(t)
 
     # Keine Personendaten im öffentlichen Repo: kommen aus der Datenbank
     t = regex_ersetzen(t, r'const BASE_FIRMS=\[.*?\];\n', 'const BASE_FIRMS=[];\n', n)
