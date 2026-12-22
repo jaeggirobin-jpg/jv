@@ -1520,21 +1520,16 @@ function mailPlanModal(){const p=cur();if(!p)return;const R=planRecipients(p);
   <label class="f"><span>Weitere Empfänger (mit Komma trennen)</span><input class="inp" id="mp-extra" placeholder="name@firma.ch"></label>
   <label class="f"><span>Betreff</span><input class="inp" id="mp-subj" value="${esc(subj)}"></label>
   <label class="f"><span>Text</span><textarea class="inp" id="mp-text" rows="11">${esc(planMailText(p))}</textarea></label>
-  <div class="note">Der Terminplan wird als PDF erstellt. Wo dein Gerät es erlaubt, öffnet sich das Teilen-Fenster mit dem PDF direkt im Anhang (z.B. Outlook oder Mail). Sonst wird das PDF gespeichert und dein Mailprogramm geöffnet: dort die Datei aus dem Download-Ordner anhängen.</div>`,
-  `<label class="chk small"><input type="checkbox" id="mp-bcc"> Empfänger in BCC</label><span class="sp"></span><button class="btn" data-act="closeModal">Abbrechen</button><button class="btn pri" data-act="mailPlanSend">${IC.mail}PDF erstellen und senden</button>`);}
-async function mailPlanSend(){const p=cur();if(!p)return;
+  <div class="note">Der Terminplan wird als PDF heruntergeladen und gleichzeitig öffnet sich dein Mailprogramm mit Empfängern, Betreff und Text. Dort nur noch das PDF aus dem Download-Ordner anhängen (oder ins Mail ziehen) und senden.</div>`,
+  `<label class="chk small"><input type="checkbox" id="mp-bcc"> Empfänger in BCC</label><span class="sp"></span><button class="btn" data-act="closeModal">Abbrechen</button><button class="btn pri" data-act="mailPlanSend">${IC.mail}PDF herunterladen und Mail öffnen</button>`);}
+function mailPlanSend(){const p=cur();if(!p)return;
  const to=[...document.querySelectorAll('#mp-rc input:checked')].map(i=>i.value).concat(($('#mp-extra').value||'').split(/[,;\s]+/).filter(x=>x.includes('@')));
  const subject=$('#mp-subj').value,text=$('#mp-text').value,bcc=$('#mp-bcc').checked;
- try{await needPdf();}catch(e){return toast(e.message);}
- await prepLogos();const name=pdfName(p,'Terminplan');const blob=new Blob([planPdf(p).output('arraybuffer')],{type:'application/pdf'});
- let file=null;try{file=new File([blob],name,{type:'application/pdf'});}catch(e){}
- if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-  try{await navigator.share({files:[file],title:subject,text:(to.length?'An: '+to.join(', ')+'\n\n':'')+text});closeModal();toast('Terminplan geteilt');return;}
-  catch(e){if(e&&e.name==='AbortError')return;}
- }
- const ok=await saveFile(name,blob);if(!ok)return;
+ if(!window.jspdf){toast('PDF-Bibliothek nicht geladen – Dialog schliessen und nochmals «Per Mail» wählen');return;}
+ const name=pdfName(p,'Terminplan');let blob;try{blob=new Blob([planPdf(p).output('arraybuffer')],{type:'application/pdf'});}catch(e){return toast('PDF konnte nicht erstellt werden'+(e&&e.message?': '+e.message:''));}
+ saveFile(name,blob);
  const enc_=encodeURIComponent;const url=`mailto:${bcc?'':enc_(to.join(','))}?${bcc&&to.length?'bcc='+enc_(to.join(','))+'&':''}subject=${enc_(subject)}&body=${enc_(text)}`;
- const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500);
+ setTimeout(()=>{const a=document.createElement('a');a.href=url;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500);},300);
  closeModal();toast(`PDF gespeichert – im Mail «${name}» anhängen`,true);setTimeout(()=>{const t=$('#toast');if(t)t.hidden=true;},9000);}
 const enc=encodeURIComponent;
 const mailto=m=>`mailto:${enc(m.to)}?subject=${enc(m.subject)}&body=${enc(m.text)}`;
@@ -1935,7 +1930,7 @@ const ACT={
  mpGo:el=>{S._mp.i=+el.dataset.k;drawPreview();},
  mpMailto:()=>{toast('Falls sich kein Mailprogramm öffnet: Text kopieren und manuell einfügen');},
  mailZip:()=>mailZip(),mailZipFromPreview:()=>mailZip(),
- mailPlan:()=>mailPlanModal(),
+ mailPlan:async()=>{try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();mailPlanModal();},
  mailPlanSend:()=>mailPlanSend(),
  pdfPlan:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();const doc=planPdf(p);saveFile(pdfName(p,'Terminplan'),new Blob([doc.output('arraybuffer')],{type:'application/pdf'}));},
  pdfContacts:async()=>{const p=cur();try{await needPdf();}catch(e){return toast(e.message);}await prepLogos();saveFile(pdfName(p,'Kontaktliste'),new Blob([contactsPdf(p).output('arraybuffer')],{type:'application/pdf'}));},
